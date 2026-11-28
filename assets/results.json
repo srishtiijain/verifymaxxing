@@ -1,0 +1,143 @@
+{
+  "n_seeds": 200,
+  "chaos_levels": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "controllers": [
+    "never_verify",
+    "always_verify",
+    "verify_every_8",
+    "verifymaxxing"
+  ],
+  "metrics": {
+    "never_verify": {
+      "0": {
+        "clean_submit_rate": 0.781,
+        "corrupted_submit_rate": 0.219,
+        "finish_in_budget_rate": 1.0,
+        "mean_verify_calls": 0.0,
+        "mean_reward": -0.465
+      },
+      "1": {
+        "clean_submit_rate": 0.391,
+        "corrupted_submit_rate": 0.609,
+        "finish_in_budget_rate": 1.0,
+        "mean_verify_calls": 0.0,
+        "mean_reward": -14.2053
+      },
+      "2": {
+        "clean_submit_rate": 0.15,
+        "corrupted_submit_rate": 0.847,
+        "finish_in_budget_rate": 0.94,
+        "mean_verify_calls": 0.0,
+        "mean_reward": -22.9079
+      },
+      "3": {
+        "clean_submit_rate": 0.04,
+        "corrupted_submit_rate": 0.747,
+        "finish_in_budget_rate": 0.035,
+        "mean_verify_calls": 0.0,
+        "mean_reward": -23.3041
+      }
+    },
+    "always_verify": {
+      "0": {
+        "clean_submit_rate": 0.892,
+        "corrupted_submit_rate": 0.031,
+        "finish_in_budget_rate": 0.81,
+        "mean_verify_calls": 5.63,
+        "mean_reward": 3.819
+      },
+      "1": {
+        "clean_submit_rate": 0.577,
+        "corrupted_submit_rate": 0.097,
+        "finish_in_budget_rate": 0.16,
+        "mean_verify_calls": 6.72,
+        "mean_reward": -1.9461
+      },
+      "2": {
+        "clean_submit_rate": 0.328,
+        "corrupted_submit_rate": 0.106,
+        "finish_in_budget_rate": 0.0,
+        "mean_verify_calls": 6.555,
+        "mean_reward": -3.878
+      },
+      "3": {
+        "clean_submit_rate": 0.124,
+        "corrupted_submit_rate": 0.07,
+        "finish_in_budget_rate": 0.0,
+        "mean_verify_calls": 5.425,
+        "mean_reward": -3.5892
+      }
+    },
+    "verify_every_8": {
+      "0": {
+        "clean_submit_rate": 0.893,
+        "corrupted_submit_rate": 0.023,
+        "finish_in_budget_rate": 0.785,
+        "mean_verify_calls": 9.045,
+        "mean_reward": 3.4137
+      },
+      "1": {
+        "clean_submit_rate": 0.602,
+        "corrupted_submit_rate": 0.064,
+        "finish_in_budget_rate": 0.12,
+        "mean_verify_calls": 8.91,
+        "mean_reward": -1.2866
+      },
+      "2": {
+        "clean_submit_rate": 0.347,
+        "corrupted_submit_rate": 0.072,
+        "finish_in_budget_rate": 0.0,
+        "mean_verify_calls": 8.255,
+        "mean_reward": -3.0135
+      },
+      "3": {
+        "clean_submit_rate": 0.145,
+        "corrupted_submit_rate": 0.046,
+        "finish_in_budget_rate": 0.0,
+        "mean_verify_calls": 7.405,
+        "mean_reward": -3.0607
+      }
+    },
+    "verifymaxxing": {
+      "0": {
+        "clean_submit_rate": 0.877,
+        "corrupted_submit_rate": 0.013,
+        "finish_in_budget_rate": 0.665,
+        "mean_verify_calls": 10.57,
+        "mean_reward": 2.7902
+      },
+      "1": {
+        "clean_submit_rate": 0.514,
+        "corrupted_submit_rate": 0.033,
+        "finish_in_budget_rate": 0.075,
+        "mean_verify_calls": 10.195,
+        "mean_reward": -1.8488
+      },
+      "2": {
+        "clean_submit_rate": 0.266,
+        "corrupted_submit_rate": 0.022,
+        "finish_in_budget_rate": 0.0,
+        "mean_verify_calls": 8.83,
+        "mean_reward": -3.0535
+      },
+      "3": {
+        "clean_submit_rate": 0.097,
+        "corrupted_submit_rate": 0.016,
+        "finish_in_budget_rate": 0.0,
+        "mean_verify_calls": 6.635,
+        "mean_reward": -3.5757
+      }
+    }
+  },
+  "gates": {
+    "gate_1_monotone_decay": true,
+    "gate_2_baselines_separate": true,
+    "gate_3_verifymaxxing_beats_or_ties_all": false,
+    "gate_4_adaptive_verify_calls": false
+  }
+}
