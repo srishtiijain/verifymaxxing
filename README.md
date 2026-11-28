@@ -1,24 +1,24 @@
 # VERIFYMAXXING
 
-> *agents die at step 16. this is verifymaxxing.*
+> agents die at step 16. this is verifymaxxing.
 
-VERIFYMAXXING is a reinforcement-learned tabular Q-learning supervisor for long-horizon AI agents. It monitors a 40-step agentic run tick by tick under a tight 60-tick budget, tracks a Bayesian rot-belief posterior over noisy alarms and tool failures, and learns **when to checkpoint progress**, **when to verify state against ground truth**, and **when to push on**.
+A small reinforcement learning project I built for a hackathon. It's a tabular Q-learning supervisor that watches a long-running AI agent and learns when to checkpoint its progress, when to verify its state, and when to just let it keep going.
 
-**Headline finding (200-seed out-of-sample evaluation):** VERIFYMAXXING achieves the **lowest corrupted-submission rate of every controller across all four chaos levels** (`1.3%` at chaos 0, `3.3%` at chaos 1, `2.2%` at chaos 2, `1.6%` at chaos 3) — cutting corrupted submissions by **16×–45× vs. unprotected runs** (`21.9%–84.7%`) and **~2×–3× vs. the best fixed-schedule baseline** (`2.3%–7.2%`).
+The problem: long-running agents don't crash. They quietly corrupt their own state and keep going, so you end up with an agent that looks fine but is silently submitting garbage. Verifymaxxing keeps a running belief of how likely the agent's state is corrupted (a Bayesian posterior over noisy alarms and tool failures), verifies when that belief climbs, and rolls back to the last checkpoint when it finds damage.
 
-To our knowledge, nobody has productized a learned checkpoint policy (our novelty sweep was indicative, not exhaustive).
+**Headline result (200-seed out-of-sample eval):** lowest corrupted-submission rate of every controller at all four chaos levels - 1.3% at chaos 0, 3.3% at chaos 1, 2.2% at chaos 2, 1.6% at chaos 3. That's 16x-45x fewer corrupted submissions than an unprotected run (21.9%-84.7%), and about 2x-3x fewer than the best fixed-schedule baseline (2.3%-7.2%).
+
+Honest note up front: it doesn't win on total reward, because verifying costs time. More on that in Known Limitations.
 
 ---
 
 ## Research Anchor
 
-Mittal and Mittal, "How Fast Do Agents Rot? An Empirical Study of Long-Horizon Degradation in LLM Agents for Production Decision-Making", *Journal of Intelligent Decision Making and Information Science* (JIDMIS), published 2 Sep 2026.
+Mittal and Mittal, "How Fast Do Agents Rot? An Empirical Study of Long-Horizon Degradation in LLM Agents for Production Decision-Making", JIDMIS, Sep 2026.
 https://jidmis.org/index.php/jidmis/article/view/2722
 
-On the paper's agentic tool-use task, every model tested falls from near-perfect success to near zero within 16 steps, following a geometric law in a per-step reliability parameter driven by step count rather than context length.
+On the paper's agentic task, every model they tested drops from near-perfect success to near zero within 16 steps, following a geometric decay law. My simulator is calibrated to that decay - it doesn't claim to reproduce the paper, and the 16-step finding is about their specific task, not agents in general.
 
-- The simulator ([sim/env.py](sim/env.py)) is *calibrated* to the paper's geometric decay — it does not claim to reproduce the paper.
-- Failure within 16 steps applies *on the paper's agentic task*, never "all agents die at step 16".
 
 ---
 
@@ -120,16 +120,18 @@ Open `http://127.0.0.1:8000` in your browser. The dashboard runs **unprotected**
 
 ## Known Limitations
 
-- **Headline strength vs. `gate_3` (mean reward):** Because training used a dominant corrupted-submission penalty (`-22.0`) and a `+2.0` catch bonus to eliminate under-verifying, `verifymaxxing` learned a **high-precision, risk-averse policy**. It achieves the lowest corrupted-submission rate of all controllers at every chaos level (**1.3%–3.3%**, beating `verify_every_8` at `2.3%–7.2%`, `always_verify` at `3.1%–10.6%`, and `never_verify` at `21.9%–84.7%`). However, under the canonical 60-tick budget (`+3.0` finish bonus, `-0.15` per verify), its extra verifications (`10.57` at chaos 0 vs. `5.63` for `always_verify` and `9.05` for `verify_every_8`) consume ticks and lower `finish_in_budget_rate` (`66.5%` at chaos 0, `7.5%` at chaos 1), causing `verifymaxxing` to trail `verify_every_8` on total mean reward (`gate_3 = false`), even though it dramatically beats `never_verify` everywhere and beats `always_verify` at chaos 1 and 2.
-- **Why `gate_4` is `false` (verify calls at chaos 3 vs. chaos 0):** `mean_verify_calls` measures *total verifies per episode* (`10.57` at chaos 0 vs. `6.64` at chaos 3), not verifies per completed step. At chaos 3, the `45%` per-call tool error rate burns most of the 60-tick budget retrying failed `PUSH` calls and rolling back, ending episodes around step ~10–15 (`0%` finish-in-budget) before later postings are reached, so raw episode verify counts are lower even though per-step verification density is higher.
-- **Synthetic scripted world:** The supervised agent is a deterministic 8-step-per-posting planner with stochastic rot rather than a live LLM; tool calls and rot events are simulated in memory.
+- **It wins on not-corrupting, not on total reward (gate 3).** Training used a heavy corrupted-submission penalty (-22.0) plus a +2.0 catch bonus, so the policy learned to be risk-averse and verify a lot. That gives it the best corruption numbers of every controller at every chaos level, but the extra verifies (10.57 per episode at chaos 0 vs 9.05 for verify_every_8) burn ticks from the 60-tick budget. It finishes in budget only 66.5% of the time at chaos 0 and 7.5% at chaos 1, so it loses to verify_every_8 on total mean reward. I could have tuned it to chase the reward number, but that meant under-verifying, which defeats the whole point.
+- **Gate 4 fails on a technicality.** It checks whether total verify calls per episode go up with chaos. They don't (10.57 at chaos 0 vs 6.64 at chaos 3), but that's because at chaos 3 the 45% tool error rate kills episodes around step 10-15 (0% finish in budget), so there are simply fewer steps to verify. Per completed step, it actually verifies more at high chaos.
+- **The world is simulated.** The agent being supervised is a scripted 8-step planner with random failures, not a live LLM. That's deliberate - it makes everything reproducible - but it means the results say "this works in simulation", not "this works in production".
+
+
 
 ---
 
 ## Implementation Notes
 
-- **Deterministic cross-lane seeding**: `JobHuntEnv` uses a SplitMix64 keyed PRF (`_rng_u01(seed, stream, idx)`) keyed by `(seed, stream, tick)` for tool errors, alarms, and verify detection, and `(seed, stream, push_count)` for rot onset and rot type. Both lanes share identical pre-rollback world events for the same seed even when `protected` inserts `CHECKPOINT` / `VERIFY` ticks, while allowing clean recovery after rollback.
-- **Rolling `tool_error_rate` window**: `tool_history` tracks the last 10 `PUSH` tool-call outcomes so `CHECKPOINT` and `VERIFY` ticks do not dilute the observed tool failure rate `e[chaos]`.
-- **Baseline checkpoints**: Because `VERIFY` restores from the most recent checkpoint, `always_verify` and `verify_every_8` save a checkpoint at the start of each 8-step posting (`step_index % 8 == 0`) when none exists at that step yet.
-- **Vendored chart renderer (`static/vendor/chart.umd.js`)**: Ships with an offline Chart.js-compatible canvas UMD implementation (`new Chart(ctx, config)`) so the dashboard works with zero CDN calls.
-- **`httpx` in `requirements.txt`**: Included alongside the pinned stack because FastAPI's `TestClient` requires `httpx`.
+- **Deterministic seeding across lanes.** `JobHuntEnv` uses a SplitMix64 keyed PRF keyed by (seed, stream, tick) for tool errors, alarms and verify detection, and (seed, stream, push_count) for rot onset and type. Both lanes see identical world events for the same seed even when the protected lane inserts extra CHECKPOINT/VERIFY ticks.
+- **Rolling tool-error window.** `tool_history` tracks the last 10 PUSH outcomes so CHECKPOINT and VERIFY ticks don't dilute the observed failure rate.
+- **Baseline checkpoints.** Since VERIFY restores the most recent checkpoint, `always_verify` and `verify_every_8` save one at the start of each 8-step posting when none exists yet.
+- **Vendored chart renderer (`static/vendor/chart.umd.js`).** An offline Chart.js-compatible canvas renderer so the dashboard works with zero CDN calls.
+- **`httpx` in requirements.txt** because FastAPI's TestClient needs it.
